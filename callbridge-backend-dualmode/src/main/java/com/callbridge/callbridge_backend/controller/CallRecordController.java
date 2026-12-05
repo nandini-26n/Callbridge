@@ -66,7 +66,7 @@ public class CallRecordController {
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String status
     ) {
-        String normalizedSearch = isBlank(search) ? null : search.trim().toLowerCase();
+        String normalizedSearch = isBlank(search) ? "" : search.trim().toLowerCase();
         String normalizedStatus = normalizeOptionalStatus(status);
         return callRecordRepository.findForFrontend(normalizedSearch, normalizedStatus);
     }
@@ -236,7 +236,7 @@ public class CallRecordController {
 
     private String normalizeOptionalStatus(String status) {
         if (isBlank(status) || status.trim().equalsIgnoreCase("all")) {
-            return null;
+            return "";
         }
 
         return normalizeStatus(status);

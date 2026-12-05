@@ -16,6 +16,8 @@ import java.util.Optional;
 public interface CallRecordRepository extends JpaRepository<CallRecord, Long> {
     long countByRecording_Id(Long recordingId);
 
+    Optional<CallRecord> findByProviderCallSid(String providerCallSid);
+
     Optional<CallRecord> findFirstByStatusOrderByIdAsc(String status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -92,10 +94,9 @@ public interface CallRecordRepository extends JpaRepository<CallRecord, Long> {
         JOIN cr.caller c
         JOIN cr.receiver r
         JOIN cr.recording rec
-        WHERE (:status IS NULL OR LOWER(cr.status) = :status)
+        WHERE (:status = '' OR LOWER(cr.status) = :status)
           AND (
-            :search IS NULL
-            OR LOWER(e.employeeName) LIKE CONCAT('%', :search, '%')
+            LOWER(e.employeeName) LIKE CONCAT('%', :search, '%')
             OR LOWER(e.employeeNo) LIKE CONCAT('%', :search, '%')
             OR LOWER(c.callerId) LIKE CONCAT('%', :search, '%')
             OR LOWER(COALESCE(c.callerName, '')) LIKE CONCAT('%', :search, '%')
