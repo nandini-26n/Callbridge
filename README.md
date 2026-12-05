@@ -269,7 +269,18 @@ account. To place calls from the server instead, set:
 
 Twilio offers free trial credit rather than a permanently free calling API.
 Trial accounts can only call numbers verified in the Twilio console, and calls
-carry Twilio's trial message. `speak` mode uses Twilio text-to-speech;
+carry Twilio's trial message.
+
+Spring Boot does not read `.env` automatically. For a local backend run,
+export the values first (Git Bash):
+
+```bash
+export TWILIO_ACCOUNT_SID=ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+export TWILIO_AUTH_TOKEN=your-auth-token
+export TWILIO_FROM_NUMBER=+1xxxxxxxxxx
+export PUBLIC_BASE_URL=https://your-ngrok-subdomain.ngrok.app
+./mvnw spring-boot:run
+``` `speak` mode uses Twilio text-to-speech;
 `play_audio` mode needs `PUBLIC_BASE_URL` so Twilio can download the uploaded
 clip. Status callbacks need `PUBLIC_BASE_URL` too; for local development an
 ngrok https URL works. Each callback must carry a valid signature.
