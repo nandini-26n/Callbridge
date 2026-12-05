@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#185FA5" />
+    <meta name="description" content="CallBridge — Agent Console for automated call routing and recorded audio playback" />
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23185FA5'/><path d='M9 8h4l2 5-3 2c2 4 4 6 7 7l2-3 5 2v4a2 2 0 0 1-2 2C11 27 9 14 9 10V8z' fill='none' stroke='white' stroke-width='1.5' stroke-linejoin='round'/></svg>" />
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23185FA5'/><path d='M9 8h4l2 5-3 2c2 4 4 6 7 7l2-3 5 2v4a2 2 0 0 1-2 2C11 27 9 14 9 10V8z' fill='none' stroke='white' stroke-width='1.5' stroke-linejoin='round'/></svg>" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+    <style>
+      :root {
+        --font-sans: 'DM Sans', system-ui, sans-serif;
+        --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+      }
+      html { font-family: var(--font-sans); }
+      html, body { height: 100%; margin: 0; padding: 0; }
+      #root { height: 100%; }
+
+      @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50%       { opacity: 0.35; }
+      }
+
+      ::-webkit-scrollbar { width: 5px; height: 5px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 10px; }
+      ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.28); }
+
+      #splash {
+        position: fixed; inset: 0; background: #F5F5F3;
+        display: flex; align-items: center; justify-content: center;
+        flex-direction: column; gap: 14px; z-index: 9999;
+        transition: opacity 0.3s ease;
+      }
+      #splash.hidden { opacity: 0; pointer-events: none; }
+      #splash-logo {
+        width: 42px; height: 42px; border-radius: 10px;
+        background: #185FA5; display: flex;
+        align-items: center; justify-content: center;
+      }
+      #splash-wordmark { font-family: var(--font-sans); font-size: 15px; font-weight: 600; color: #1a1a1a; }
+      #splash-sub { font-family: var(--font-sans); font-size: 11px; color: #999; margin-top: -10px; }
+      #splash-spinner {
+        width: 18px; height: 18px;
+        border: 2px solid #D3D1C7; border-top-color: #185FA5;
+        border-radius: 50%; animation: spin 0.75s linear infinite; margin-top: 4px;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+
+    <title>CallBridge — Agent Console</title>
+  </head>
+  <body>
+    <div id="splash">
+      <div id="splash-logo">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <path d="M5 4h3.5l1.5 4L7.5 9.5C8.9 12.4 10 13.5 12.5 15l1.5-2.5 4 1.5V17.5A1.5 1.5 0 0 1 16.5 19C7 19 5 10 5 5.5V4z" fill="none" stroke="white" stroke-width="1.4" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div id="splash-wordmark">CallBridge</div>
+      <div id="splash-sub">Agent Console</div>
+      <div id="splash-spinner"></div>
+    </div>
+
+    <div id="root"></div>
+
+    <noscript>
+      <div style="font-family:sans-serif;text-align:center;padding:60px 20px;color:#555;">
+        <strong>CallBridge requires JavaScript.</strong><br/>
+        Please enable JavaScript in your browser to use the Agent Console.
+      </div>
+    </noscript>
+
+    <script>
+      (function () {
+        var splash = document.getElementById('splash');
+        var root   = document.getElementById('root');
+        if (!splash || !root) return;
+        var observer = new MutationObserver(function () {
+          if (root.firstChild) {
+            splash.classList.add('hidden');
+            setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 350);
+            observer.disconnect();
+          }
+        });
+        observer.observe(root, { childList: true });
+        setTimeout(function () { splash.classList.add('hidden'); observer.disconnect(); }, 6000);
+      })();
+    </script>
+  </body>
+</html>

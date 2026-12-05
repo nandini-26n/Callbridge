@@ -1,0 +1,65 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --color-primary:       #185FA5;
+  --color-primary-light: #E6F1FB;
+  --color-primary-mid:   #378ADD;
+  --color-success:       #22c55e;
+  --color-success-light: #EAF3DE;
+  --color-warning-light: #FAEEDA;
+  --color-warning-text:  #633806;
+  --color-danger:        #E24B4A;
+  --color-danger-light:  #FCEBEB;
+  --color-danger-text:   #A32D2D;
+  --color-bg:            #F5F5F3;
+  --color-surface:       #FFFFFF;
+  --color-surface-2:     #F1EFE8;
+  --color-selected-row:  #EAF3FF;
+  --color-border:        rgba(0,0,0,0.10);
+  --color-border-mid:    rgba(0,0,0,0.18);
+  --color-text-1:        #1a1a1a;
+  --color-text-2:        #555;
+  --color-text-3:        #999;
+  --radius-sm:           6px;
+  --radius-md:           8px;
+  --radius-lg:           12px;
+  --font-sans:           'DM Sans', system-ui, sans-serif;
+  --font-mono:           'JetBrains Mono', 'Fira Code', monospace;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --color-primary:       #6AA7FF;
+  --color-primary-light: rgba(106,167,255,0.15);
+  --color-primary-mid:   #8CBDFF;
+  --color-success:       #30d66d;
+  --color-success-light: rgba(48,214,109,0.16);
+  --color-warning-light: rgba(245,158,11,0.18);
+  --color-warning-text:  #F7C873;
+  --color-danger:        #FF6B6B;
+  --color-danger-light:  rgba(255,107,107,0.15);
+  --color-danger-text:   #FFB5B5;
+  --color-bg:            #0D1117;
+  --color-surface:       #151B23;
+  --color-surface-2:     #1F2937;
+  --color-selected-row:  rgba(106,167,255,0.18);
+  --color-border:        rgba(255,255,255,0.11);
+  --color-border-mid:    rgba(255,255,255,0.20);
+  --color-text-1:        #F3F7FB;
+  --color-text-2:        #C2CBD6;
+  --color-text-3:        #8793A3;
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-bg);
+  color: var(--color-text-1);
+  font-size: 14px;
+  line-height: 1.5;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+button { font-family: inherit; cursor: pointer; }
+input  { font-family: inherit; }
+select { font-family: inherit; }
