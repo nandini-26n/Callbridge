@@ -31,6 +31,8 @@ public class CallRecord {
     private String callMode;
     @Column(name = "claimed_device_token")
     private String claimedDeviceToken;
+    @Column(name = "provider_call_sid")
+    private String providerCallSid;
 
     public Long getId() { return id; }
     public Employee getEmployee() { return employee; }
@@ -41,6 +43,7 @@ public class CallRecord {
     public String getStatus() { return status; }
     public String getCallMode() { return callMode; }
     public String getClaimedDeviceToken() { return claimedDeviceToken; }
+    public String getProviderCallSid() { return providerCallSid; }
 
     public void setEmployee(Employee employee) { this.employee = employee; }
     public void setCaller(Caller caller) { this.caller = caller; }
@@ -50,4 +53,5 @@ public class CallRecord {
     public void setStatus(String status) { this.status = status; }
     public void setCallMode(String callMode) { this.callMode = callMode; }
     public void setClaimedDeviceToken(String claimedDeviceToken) { this.claimedDeviceToken = claimedDeviceToken; }
+    public void setProviderCallSid(String providerCallSid) { this.providerCallSid = providerCallSid; }
 }

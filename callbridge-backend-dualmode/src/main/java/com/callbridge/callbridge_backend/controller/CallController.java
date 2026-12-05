@@ -7,6 +7,7 @@ import com.callbridge.callbridge_backend.entity.CallRecord;
 import com.callbridge.callbridge_backend.repository.CallHistoryRepository;
 import com.callbridge.callbridge_backend.repository.CallRecordRepository;
 import com.callbridge.callbridge_backend.service.CallStatusBroadcaster;
+import com.callbridge.callbridge_backend.service.TwilioVoiceService;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,15 +24,18 @@ public class CallController {
     private final CallRecordRepository callRecordRepository;
     private final CallHistoryRepository callHistoryRepository;
     private final CallStatusBroadcaster callStatusBroadcaster;
+    private final TwilioVoiceService twilioVoiceService;
 
     public CallController(
             CallRecordRepository callRecordRepository,
             CallHistoryRepository callHistoryRepository,
-            CallStatusBroadcaster callStatusBroadcaster
+            CallStatusBroadcaster callStatusBroadcaster,
+            TwilioVoiceService twilioVoiceService
     ) {
         this.callRecordRepository = callRecordRepository;
         this.callHistoryRepository = callHistoryRepository;
         this.callStatusBroadcaster = callStatusBroadcaster;
+        this.twilioVoiceService = twilioVoiceService;
     }
 
     @PostMapping("/initiate")
@@ -65,13 +69,36 @@ public class CallController {
         callRecord.setStatus("dialing");
         callRecord.setCallMode(callMode);
         callRecord.setClaimedDeviceToken(null);
-        callRecordRepository.save(callRecord);
-        saveHistory(callRecord, oldStatus, "dialing", "Call queued for Android dialing (" + callMode + ")");
+        callRecord.setProviderCallSid(null);
+
+        if (twilioVoiceService.isConfigured()) {
+            placeProviderCall(callRecord, oldStatus, callMode);
+        } else {
+            callRecordRepository.save(callRecord);
+            saveHistory(callRecord, oldStatus, "dialing", "Call queued for Android dialing (" + callMode + ")");
+        }
 
         CallRecordDTO dto = callRecordRepository.findDtoById(callRecord.getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Updated call record not found"));
         callStatusBroadcaster.publish(callRecord.getId(), "dialing", "call-initiated");
         return dto;
+    }
+
+    private void placeProviderCall(CallRecord callRecord, String oldStatus, String callMode) {
+        String providerCallSid;
+        try {
+            providerCallSid = twilioVoiceService.placeCall(callRecord);
+        } catch (TwilioVoiceService.TwilioVoiceException ex) {
+            callRecord.setStatus("failed");
+            callRecordRepository.save(callRecord);
+            saveHistory(callRecord, oldStatus, "failed", ex.getMessage());
+            callStatusBroadcaster.publish(callRecord.getId(), "failed", "call-failed");
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, ex.getMessage());
+        }
+
+        callRecord.setProviderCallSid(providerCallSid);
+        callRecordRepository.save(callRecord);
+        saveHistory(callRecord, oldStatus, "dialing", "Call placed through provider (" + callMode + ")");
     }
 
     private void saveHistory(CallRecord callRecord, String oldStatus, String newStatus, String note) {

@@ -59,10 +59,10 @@ handsets.**
                                  |             |
                      JPA/Hibernate         file storage
                                  |             |
-                        +--------v----+   +----v-------------+
-                        |  H2 (dev)   |   | uploads/          |
-                        |  MySQL (prod)|  | recordings/*.mp3  |
-                        +-------------+   +-------------------+
+                        +--------v---------+  +----v-------------+
+                        | PostgreSQL local |  | uploads/          |
+                        | (embedded/prod)  |  | recordings/*.mp3  |
+                        +------------------+  +-------------------+
                                  ^
                                  |  poll GET /api/android/next-call
                                  |  POST /api/android/call-status
@@ -79,12 +79,16 @@ handsets.**
 2. An operator presses **Dial**. The backend checks that neither the employee
    nor the receiver already has a `dialing`/`active` call, sets the record to
    `dialing`, and broadcasts the change.
-3. The Android phone assigned to that employee polls `next-call`, claims the
-   record, and places a real SIM call.
+3. The record is then handled by one of two paths:
+   - **Android (default)**: the phone assigned to that employee polls
+     `next-call`, claims the record, and places a real SIM call.
+   - **Twilio (optional)**: when `TWILIO_*` credentials are configured, the
+     backend places the call directly through Twilio Programmable Voice.
 4. `CallStateReceiver` observes the phone state. On `OFFHOOK` the record becomes
    `active`; in `play_audio` mode the uploaded recording starts after a short
    delay. On `IDLE` the record becomes `solved` (call connected) or `hold`
-   (call never connected).
+   (call never connected). With Twilio, the signed status callback performs the
+   same transitions.
 5. Every transition is written to `call_history` and pushed over
    `/topic/call-status`, so open dashboards update without a refresh.
 
@@ -94,8 +98,9 @@ handsets.**
 
 - Create, edit, filter, search and delete call records.
 - Two call modes:
-  - **Speak** — the agent reads the issue to the receiver.
-  - **Play Audio** — the backend-hosted audio clip is played into the call.
+  - **Speak** — the issue is read to the receiver (by the agent, or through
+    text-to-speech when the Twilio provider is enabled).
+  - **Play Audio** — the uploaded clip is played into the call.
 - Audio library with upload, replace and delete, guarded against deletion while
   a record still references the clip.
 - Android device registry with employee assignment and an active switch.
@@ -103,7 +108,10 @@ handsets.**
 - Full status history for every record.
 - Live dashboard updates over STOMP with an 8-second polling fallback.
 - Analytics page computed from the same records (no separate reporting store).
-- Zero-setup development database (H2) and a MySQL production profile.
+- A real local PostgreSQL server is started automatically for development, and
+  a managed PostgreSQL database can be used through the `prod` profile.
+- Optional provider calling through Twilio Programmable Voice using its free
+  trial credit, with the Android SIM path as the default.
 
 ---
 
@@ -125,6 +133,9 @@ Valid record statuses: `pending`, `dialing`, `active`, `hold`, `solved`,
 The `fcm_token` column stores the Android `ANDROID_ID` used as the device
 identity. It is unique per handset and survives app restarts.
 
+The `provider_call_sid` column stores the provider's call identifier so signed
+status callbacks can find the matching record. It is empty for Android calls.
+
 ---
 
 ## Project structure
@@ -138,7 +149,7 @@ identity. It is unique per handset and survives app restarts.
 │   │   ├── dto/                     Request/response contracts
 │   │   ├── entity/                  JPA entities
 │   │   ├── repository/              Spring Data repositories
-│   │   └── service/                 Status broadcasting
+│   │   └── service/                 Status broadcasting, Twilio voice
 │   ├── src/main/resources/          application.properties + prod profile
 │   └── Dockerfile
 ├── callbridge-frontend-dualmode/    React dashboard
@@ -149,7 +160,7 @@ identity. It is unique per handset and survives app restarts.
 │   └── Dockerfile, nginx.conf
 ├── CallBridgeDualMode/              Android agent (Java)
 │   └── app/src/main/java/.../       Activity, receiver, API client, models
-├── docker-compose.yml               MySQL + backend + frontend
+├── docker-compose.yml               PostgreSQL + backend + frontend
 └── .env.example                     Documented compose variables
 ```
 
@@ -171,9 +182,10 @@ cd callbridge-backend-dualmode
 ./mvnw spring-boot:run
 ```
 
-With no extra configuration the API starts on `http://localhost:8080` against an
-in-memory H2 database. Data is lost on restart; that is intentional for local
-development.
+With no extra configuration the API starts on `http://localhost:8080`. It starts
+a real local PostgreSQL server on a free port and keeps its data in `pgdata/`, so
+there is no separate database install. Delete `pgdata/` to reset development
+data.
 
 ### 2. Frontend
 
@@ -209,14 +221,19 @@ All values have development defaults; override them with environment variables.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `8080` | HTTP port |
-| `SPRING_PROFILES_ACTIVE` | *(default)* | Set to `prod` for MySQL |
-| `DB_URL` | in-memory H2 | JDBC URL |
-| `DB_USERNAME` | `sa` (H2) / `callbridge` (prod) | Database user |
-| `DB_PASSWORD` | empty (H2) | Database password |
-| `DB_DRIVER` | `org.h2.Driver` | JDBC driver on the default profile |
+| `SPRING_PROFILES_ACTIVE` | *(default)* | Set to `prod` for a managed PostgreSQL database |
+| `DB_MODE` | `embedded` | Set to `external` to skip the embedded server |
+| `PGDATA_DIR` | `pgdata` | Data directory for the embedded server |
+| `DB_URL` | *(prod only)* | JDBC URL, e.g. `jdbc:postgresql://localhost:5432/callbridge_db` |
+| `DB_USERNAME` | `callbridge` (prod) | Database user |
+| `DB_PASSWORD` | *(required in prod)* | Database password |
 | `JPA_DDL_AUTO` | `update` / `validate` (prod) | Hibernate schema policy |
 | `JPA_SHOW_SQL` | `false` | Log SQL statements |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:*,http://127.0.0.1:*` | Comma-separated origin patterns for REST and WebSocket |
+| `TWILIO_ACCOUNT_SID` | empty | Enables provider calling when all three `TWILIO_*` values are set |
+| `TWILIO_AUTH_TOKEN` | empty | Twilio auth token (also signs status callbacks) |
+| `TWILIO_FROM_NUMBER` | empty | Twilio number in E.164 format |
+| `PUBLIC_BASE_URL` | empty | Public URL Twilio can reach; required for audio, callbacks and signature checks |
 
 > The production profile defaults to `spring.jpa.hibernate.ddl-auto=validate`.
 > Create the schema with a migration tool before the first production start.
@@ -233,8 +250,32 @@ Copy `.env.example` to `.env`.
 
 ### Compose
 
-Copy `.env.example` (repository root) to `.env` and set at least `DB_PASSWORD`
-and `MYSQL_ROOT_PASSWORD`.
+Copy `.env.example` (repository root) to `.env` and set at least `DB_PASSWORD`.
+Set the `TWILIO_*` and `PUBLIC_BASE_URL` values to enable provider calling.
+
+---
+
+## Calling provider (optional)
+
+The default path dials from the Android phone's SIM and needs no telephony
+account. To place calls from the server instead, set:
+
+| Variable | Purpose |
+| --- | --- |
+| `TWILIO_ACCOUNT_SID` | Twilio account SID |
+| `TWILIO_AUTH_TOKEN` | Twilio auth token; also verifies callbacks |
+| `TWILIO_FROM_NUMBER` | Twilio number in E.164 format |
+| `PUBLIC_BASE_URL` | Public URL Twilio can reach |
+
+Twilio offers free trial credit rather than a permanently free calling API.
+Trial accounts can only call numbers verified in the Twilio console, and calls
+carry Twilio's trial message. `speak` mode uses Twilio text-to-speech;
+`play_audio` mode needs `PUBLIC_BASE_URL` so Twilio can download the uploaded
+clip. Status callbacks need `PUBLIC_BASE_URL` too; for local development an
+ngrok https URL works. Each callback must carry a valid signature.
+
+If the three `TWILIO_*` values are absent, queued calls stay on the Android
+path.
 
 ---
 
@@ -257,9 +298,17 @@ Base path: `/api`. All responses are JSON unless stated otherwise.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/calls/initiate` | Queue a record for Android dialing; rejects busy employees and receivers with `409` |
+| `POST` | `/calls/initiate` | Dial through Twilio when configured, otherwise queue the record for Android; rejects busy employees and receivers with `409` |
 
 Body: `{ "callRecordId": 12, "callMode": "speak" | "play_audio" }`
+
+### Provider callbacks
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `POST` | `/twilio/status` | Signed Twilio status callback; updates the record to `active`, `solved`, `hold` or `failed` |
+
+Requests without a valid `X-Twilio-Signature` are rejected with `403`.
 
 ### Reference data
 
@@ -300,7 +349,7 @@ Body: `{ "callRecordId": 12, "callMode": "speak" | "play_audio" }`
 ## Testing
 
 ```bash
-# Backend unit and context tests (runs on the in-memory H2 database)
+# Backend unit and context tests (starts a temporary local PostgreSQL server)
 cd callbridge-backend-dualmode
 ./mvnw test
 
@@ -321,16 +370,16 @@ unit test covers the JSON contract shared with `/api/android/next-call`.
 
 ## Deployment
 
-The compose stack runs MySQL, the API and the nginx-served dashboard.
+The compose stack runs PostgreSQL, the API and the nginx-served dashboard.
 
 ```bash
-cp .env.example .env      # set DB_PASSWORD and MYSQL_ROOT_PASSWORD
+cp .env.example .env      # set DB_PASSWORD
 docker compose up --build
 ```
 
 - Frontend: `http://localhost:8081`
 - API: `http://localhost:8080`
-- MySQL: internal only, persisted in the `db-data` volume
+- PostgreSQL: internal only, persisted in the `db-data` volume
 - Uploaded audio: persisted in the `uploads` volume
 
 nginx serves the single-page app, proxies `/api/` to the backend and upgrades
@@ -345,9 +394,12 @@ apply schema migrations before starting.
 
 ## Design decisions
 
-- **Android owns dialing.** Keeping the SIM path on the handset avoids telephony
-  provider costs, call-recording consent issues and per-minute billing. The
-  backend only queues and records.
+- **Dual dialing path.** Android remains the default so the system works with
+  no telephony account or per-minute billing. Twilio is opt-in for teams that
+  prefer server-side dialing and accept the trial limits.
+- **Local PostgreSQL.** The embedded server gives a real PostgreSQL engine
+  without asking every reviewer to install and configure one, while the `prod`
+  profile still points at a database you manage.
 - **Polling plus push.** The phone polls every 5 seconds because mobile
   background sockets are unreliable; the dashboard uses STOMP and only falls
   back to polling.
@@ -356,8 +408,6 @@ apply schema migrations before starting.
 - **Audit trail in the database.** Status changes are appended to
   `call_history`, not overwritten, so the dashboard can explain how a record
   reached its current state.
-- **Profile-based storage.** H2 keeps local development free of external
-  services; MySQL is opt-in through `SPRING_PROFILES_ACTIVE=prod`.
 - **No committed secrets.** Credentials and origins are environment variables;
   `.env` files stay out of version control.
 
