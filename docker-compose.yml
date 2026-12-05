@@ -1,16 +1,15 @@
 services:
   db:
-    image: mysql:8.4
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      MYSQL_DATABASE: callbridge_db
-      MYSQL_USER: callbridge
-      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-callbridge_db}
+      POSTGRES_USER: callbridge
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     volumes:
-      - db-data:/var/lib/mysql
+      - db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD}"]
+      test: ["CMD-SHELL", "pg_isready -U callbridge -d ${POSTGRES_DB:-callbridge_db}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -20,7 +19,7 @@ services:
     restart: unless-stopped
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      DB_URL: jdbc:mysql://db:3306/callbridge_db
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-callbridge_db}
       DB_USERNAME: callbridge
       DB_PASSWORD: ${DB_PASSWORD}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:8081}
@@ -28,6 +27,10 @@ services:
       # create the schema. Use a migration tool and JPA_DDL_AUTO=validate once
       # the schema is managed outside the application.
       JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     volumes:
       - uploads:/app/uploads
     depends_on:

@@ -25,6 +25,7 @@ coverage/
 # --- Backend (Spring Boot / Maven) ----------------------------------------
 target/
 uploads/
+pgdata/
 
 # --- Android ---------------------------------------------------------------
 .gradle/
