@@ -1,0 +1,37 @@
+# --- Environment / secrets -------------------------------------------------
+.env
+.env.*
+!.env.example
+**/src/main/resources/application-local.properties
+
+# --- Logs ------------------------------------------------------------------
+*.log
+
+# --- Operating system ------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- IDEs ------------------------------------------------------------------
+.idea/
+*.iml
+.vscode/
+
+# --- Frontend (React) ------------------------------------------------------
+node_modules/
+build/
+.cache/
+coverage/
+
+# --- Backend (Spring Boot / Maven) ----------------------------------------
+target/
+uploads/
+
+# --- Android ---------------------------------------------------------------
+.gradle/
+.idea/
+local.properties
+captures/
+*.apk
+*.aab
+*.keystore
+*.jks
